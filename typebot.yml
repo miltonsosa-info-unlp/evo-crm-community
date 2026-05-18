@@ -1,0 +1,91 @@
+services:
+  typebot_db:
+    image: postgres:16-alpine
+    container_name: typebot_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: typebot
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: typebot
+    volumes:
+      - typebot_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d typebot"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  typebot_redis:
+    image: redis:7-alpine
+    container_name: typebot_redis
+    restart: unless-stopped
+    command: redis-server --save 60 1 --loglevel warning
+    volumes:
+      - typebot_redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  typebot_builder:
+    image: baptistearno/typebot-builder:latest
+    container_name: typebot_builder
+    restart: unless-stopped
+    depends_on:
+      typebot_db:
+        condition: service_healthy
+      typebot_redis:
+        condition: service_healthy
+    environment:
+      ENCRYPTION_SECRET: 1yFCY6FM9nHoeC7wrsPghRoRGyvHV4Ab
+      DATABASE_URL: postgresql://postgres:typebot@typebot_db:5432/typebot
+      REDIS_URL: redis://typebot_redis:6379
+      NODE_OPTIONS: --no-node-snapshot
+      NEXTAUTH_URL: http://localhost:3010
+      NEXT_PUBLIC_VIEWER_URL: http://localhost:3020
+      ADMIN_EMAIL: milton.sosa.22@gmail.com
+      DEFAULT_WORKSPACE_PLAN: UNLIMITED
+      SMTP_HOST: mailhog
+      SMTP_PORT: 1025
+      SMTP_USERNAME: any
+      SMTP_PASSWORD: any
+      SMTP_SECURE: "false"
+      SMTP_IGNORE_TLS: "true"
+      NEXT_PUBLIC_SMTP_FROM: Typebot Notifications <notifications@local>
+      HOSTNAME: 0.0.0.0
+    ports:
+    - "3010:3000"
+
+  typebot_viewer:
+    image: baptistearno/typebot-viewer:latest
+    container_name: typebot_viewer
+    restart: unless-stopped
+    depends_on:
+      typebot_db:
+        condition: service_healthy
+      typebot_redis:
+        condition: service_healthy
+    environment:
+      ENCRYPTION_SECRET: 1yFCY6FM9nHoeC7wrsPghRoRGyvHV4Ab
+      DATABASE_URL: postgresql://postgres:typebot@typebot_db:5432/typebot
+      REDIS_URL: redis://typebot_redis:6379
+      NODE_OPTIONS: --no-node-snapshot
+      NEXTAUTH_URL: http://localhost:3010
+      NEXT_PUBLIC_VIEWER_URL: http://localhost:3020
+      ADMIN_EMAIL: milton.sosa.22@gmail.com
+      DEFAULT_WORKSPACE_PLAN: UNLIMITED
+      SMTP_HOST: mailhog
+      SMTP_PORT: 1025
+      SMTP_USERNAME: any
+      SMTP_PASSWORD: any
+      SMTP_SECURE: "false"
+      SMTP_IGNORE_TLS: "true"
+      NEXT_PUBLIC_SMTP_FROM: Typebot Notifications <notifications@local>
+      HOSTNAME: 0.0.0.0
+    ports:
+    - "3020:3000"
+
+volumes:
+  typebot_db_data:
+  typebot_redis_data:
